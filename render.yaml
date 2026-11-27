@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: yearend-pinball
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: python -m py_compile server.py
+    startCommand: python server.py
+    healthCheckPath: /health
+    envVars:
+      - key: PINBALL_ADMIN
+        generateValue: true
