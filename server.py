@@ -1,22 +1,55 @@
-import os, json, time, secrets, random, threading, hmac
+import os, json, time, secrets, random, threading, hmac, math, gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 ADMIN=os.environ.get('PINBALL_ADMIN') or secrets.token_urlsafe(24)
 if 'PINBALL_ADMIN' not in os.environ: print('Local host password:',ADMIN,flush=True)
 HTML=Path(__file__).with_name('index.html').read_bytes(); lock=threading.RLock(); rng=random.SystemRandom()
-players={}; pin=secrets.token_urlsafe(9); phase='lobby'; start=0; paths=[]; prizes=3; race=0
+players={}; pin=secrets.token_urlsafe(9); phase='lobby'; start=0; paths=[]; prizes=3; race=0; track_data=b""; track_zip=b""
 now=time.monotonic
 
+FPS=120
+SLOW=2.2
+DT=1/120
+# Varied peg fields with two moving bumpers.
+PEGS=[(x, y, r) for y,xs,r in [(95,[46,130,210,290,374],10),(150,[86,168,252,334],8),(205,[42,126,294,378],10),(275,[82,165,255,338],9),(325,[42,126,210,294,378],8),(395,[85,168,252,335],10),(465,[42,126,294,378],9),(520,[84,168,252,336],8)] for x in xs]
+def bumpers(t):
+ return [(210+112*math.sin(t*1.65),240,18,112*1.65*math.cos(t*1.65)),(210+125*math.sin(t*1.35+2),435,21,125*1.35*math.cos(t*1.35+2))]
+def simulate():
+ x=rng.uniform(20,400); y=34.; vx=rng.uniform(-55,55); vy=rng.uniform(5,45); pts=[(0,x,y)]; high=y; stall=0
+ for step in range(1,120*36+1):
+  t=step*DT; vx+=rng.uniform(-40,40)*DT;vy=min(145,vy+290*DT);vx*=.999;x+=vx*DT;y+=vy*DT
+  if x<10:x=10;vx=abs(vx)*.8
+  if x>410:x=410;vx=-abs(vx)*.8
+  obs=[(a,b,r,0) for a,b,r in PEGS if abs(y-b)<34]+bumpers(t)
+  for a,b,r,ov in obs:
+   dx=x-a;dy=y-b;d2=dx*dx+dy*dy;rad=r+7
+   if d2>=rad*rad:continue
+   d=max(.001,math.sqrt(d2));nx=dx/d;ny=dy/d
+   if d<.01:nx=1;ny=0
+   x=a+nx*(rad+.25);y=b+ny*(rad+.25);vn=(vx-ov)*nx+vy*ny
+   if vn<0:
+    k=1.55 if ov==0 else 1.72;vx-=k*vn*nx;vy-=k*vn*ny
+    vx+=rng.uniform(-18,18)
+  vx=max(-245,min(245,vx));vy=max(-155,min(170,vy))
+  if y>high+3:high=y;stall=0
+  else:stall+=DT
+  if stall>.75:vx+=rng.choice([-1,1])*55;stall=0
+  if y<22:y=22;vy=abs(vy)*.5
+  pts.append((t,x,min(y,590)))
+  if y>=590:return pts
+ # Rare stuck-ball recovery: keep same trajectory and release downwards.
+ while y<590:
+  t+=1/FPS;y=min(590,y+3);x=max(10,min(410,x+vx/FPS*.25));pts.append((t,x,y))
+ return pts
+
 def begin():
- global phase,start,paths,race
- ids=list(players);rng.shuffle(ids);paths=[];race+=1
- for rank,t in enumerate(ids):
-  duration=17+9*rank/max(1,len(ids)-1); x=rng.uniform(25,395);pts=[(0,x,35)]
-  for j in range(12):
-   y=79+j*40; cols=[30+45*k+22*(j%2) for k in range(9) if 20<30+45*k+22*(j%2)<400];peg=min(cols,key=lambda a:abs(a-x));direction=rng.choice([-1,1]);x=max(15,min(405,peg+direction*17));at=duration*(j+1)/13.8;pts.append((at,x,y-8));x=max(15,min(405,x+direction*rng.uniform(7,36)));pts.append((at+duration*.022,x,y+9))
-  pts.append((duration,max(18,min(402,x+rng.uniform(-25,25))),590));paths.append((t,duration,pts,rng.randrange(360)))
- start=now()+3;phase='running'
+ global phase,start,paths,race,track_data,track_zip
+ paths=[];race+=1
+ ids=list(players);rng.shuffle(ids)
+ for token in ids:
+  pts=simulate();paths.append((token,pts[-1][0]*SLOW,pts,rng.randrange(360)))
+ paths.sort(key=lambda p:p[1]);track_data=json.dumps(dict(race=race,fps=FPS/SLOW,slow=SLOW,tracks=[dict(name=players[k]['name'],hue=hue,duration=d,points=[[round(x,1),round(y,1)] for _,x,y in pts]) for k,d,pts,hue in paths]),ensure_ascii=False,separators=(',',':')).encode();track_zip=gzip.compress(track_data,compresslevel=3);start=now()+3;phase='running'
 
 def state(t):
  global phase
@@ -32,18 +65,17 @@ def state(t):
  if phase in ('running','finished'):
   s['elapsed']=round(elapsed,3);balls=[];rank=[]
   for k,d,pts,hue in paths:
-   e=max(0,min(elapsed,d));a,b=pts[0],pts[-1]
-   for j in range(1,len(pts)):
-    if e<=pts[j][0]:a,b=pts[j-1],pts[j];break
-   f=max(0,min(1,(e-a[0])/max(.001,b[0]-a[0])));x=a[1]+(b[1]-a[1])*f;y=a[2]+(b[2]-a[2])*f
+   e=max(0,min(elapsed,d));j=min(len(pts)-1,int(e*FPS/SLOW));_,x,y=pts[j]
    balls.append(dict(name=players[k]['name'],x=round(x,1),y=round(y,1),hue=hue,done=elapsed>=d,own=k==t))
    if elapsed>=d:rank.append(dict(name=players[k]['name'],time=round(d,2)))
   s.update(balls=balls,rank=rank)
  return s
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*args):pass
- def send(self,b,typ,status=200):
-  self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Robots-Tag','noindex, nofollow');self.send_header('Referrer-Policy','no-referrer');self.end_headers();self.wfile.write(b)
+ def send(self,b,typ,status=200,compressed=False):
+  self.send_response(status);self.send_header('Content-Type',typ);
+  if compressed:self.send_header('Content-Encoding','gzip')
+  self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Robots-Tag','noindex, nofollow');self.send_header('Referrer-Policy','no-referrer');self.end_headers();self.wfile.write(b)
  def js(self,d,status=200):self.send(json.dumps(d,ensure_ascii=False).encode(),'application/json; charset=utf-8',status)
  def token(self):return self.headers.get('X-Game-Token','')
  def do_GET(self):
@@ -51,6 +83,11 @@ class Handler(BaseHTTPRequestHandler):
    p=urlparse(self.path).path
    if p=='/api/state':
     with lock:self.js(state(self.token()))
+   elif p=='/api/tracks':
+    with lock:
+     t=self.token()
+     if not(hmac.compare_digest(t,ADMIN) or t in players):self.js({'error':'참가 필요'},403);return
+     compressed='gzip' in self.headers.get('Accept-Encoding','');self.send(track_zip if compressed else track_data,'application/json; charset=utf-8',compressed=compressed)
    elif p in ('/','/host'):self.send(HTML,'text/html; charset=utf-8')
    elif p=='/health':self.js({'ok':True})
    elif p=='/robots.txt':self.send(b'User-agent: *\nDisallow: /\n','text/plain')
