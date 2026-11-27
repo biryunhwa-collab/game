@@ -9,19 +9,26 @@ players={}; pin=secrets.token_urlsafe(9); phase='lobby'; start=0; paths=[]; priz
 now=time.monotonic
 
 FPS=120
-SLOW=2.2
+SLOW=2.35
 DT=1/120
-# Varied peg fields with two moving bumpers.
-PEGS=[(x, y, r) for y,xs,r in [(95,[46,130,210,290,374],10),(150,[86,168,252,334],8),(205,[42,126,294,378],10),(275,[82,165,255,338],9),(325,[42,126,210,294,378],8),(395,[85,168,252,335],10),(465,[42,126,294,378],9),(520,[84,168,252,336],8)] for x in xs]
+# Shared irregular obstacle course with angled rails and moving bumpers.
+PEGS=[(35, 79, 8), (111, 104, 12), (183, 72, 7), (249, 119, 15), (324, 82, 9), (386, 116, 10), (67, 164, 13), (156, 185, 9), (289, 166, 12), (376, 192, 8), (35, 224, 8), (117, 246, 12), (311, 239, 8), (386, 264, 12), (74, 294, 10), (204, 285, 16), (270, 318, 9), (347, 308, 12), (34, 360, 9), (126, 354, 12), (225, 369, 8), (312, 380, 14), (388, 348, 8), (59, 410, 13), (170, 434, 10), (277, 419, 9), (369, 449, 12), (33, 482, 8), (111, 497, 11), (204, 481, 15), (300, 492, 10), (390, 510, 9), (65, 549, 10), (169, 554, 8), (253, 548, 13), (337, 556, 8)]
+RAILS=[(17, 124, 81, 141, 6), (274, 139, 347, 155, 6), (145, 216, 201, 197, 6), (222, 260, 278, 279, 6), (18, 315, 87, 336, 7), (316, 329, 400, 307, 6), (81, 390, 138, 410, 6), (225, 451, 291, 469, 7), (22, 520, 80, 535, 6), (308, 524, 365, 541, 6)]
+MOVING=[(210, 92, 1.82, 0, 143, 15), (207, 105, 1.68, 1.1, 333, 18), (210, 106, 1.45, 2, 518, 17)]
 def bumpers(t):
- return [(210+112*math.sin(t*1.65),240,18,112*1.65*math.cos(t*1.65)),(210+125*math.sin(t*1.35+2),435,21,125*1.35*math.cos(t*1.35+2))]
+ return [(c+a*math.sin(t*w+ph),y,r,a*w*math.cos(t*w+ph)) for c,a,w,ph,y,r in MOVING]
+def rail_contacts(x,y):
+ for ax,ay,bx,by,r in RAILS:
+  if y<min(ay,by)-r-8 or y>max(ay,by)+r+8:continue
+  dx=bx-ax;dy=by-ay;u=max(0,min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
+  yield (ax+dx*u,ay+dy*u,r,0)
 def simulate():
  x=rng.uniform(20,400); y=34.; vx=rng.uniform(-55,55); vy=rng.uniform(5,45); pts=[(0,x,y)]; high=y; stall=0
  for step in range(1,120*36+1):
-  t=step*DT; vx+=rng.uniform(-40,40)*DT;vy=min(145,vy+290*DT);vx*=.999;x+=vx*DT;y+=vy*DT
+  t=step*DT; vx+=rng.uniform(-40,40)*DT;vy=min(160,vy+330*DT);vx*=.999;x+=vx*DT;y+=vy*DT
   if x<10:x=10;vx=abs(vx)*.8
   if x>410:x=410;vx=-abs(vx)*.8
-  obs=[(a,b,r,0) for a,b,r in PEGS if abs(y-b)<34]+bumpers(t)
+  obs=[(a,b,r,0) for a,b,r in PEGS if abs(y-b)<34]+list(rail_contacts(x,y))+bumpers(t)
   for a,b,r,ov in obs:
    dx=x-a;dy=y-b;d2=dx*dx+dy*dy;rad=r+7
    if d2>=rad*rad:continue
@@ -29,12 +36,12 @@ def simulate():
    if d<.01:nx=1;ny=0
    x=a+nx*(rad+.25);y=b+ny*(rad+.25);vn=(vx-ov)*nx+vy*ny
    if vn<0:
-    k=1.55 if ov==0 else 1.72;vx-=k*vn*nx;vy-=k*vn*ny
+    k=1.48 if ov==0 else 1.65;vx-=k*vn*nx;vy-=k*vn*ny
     vx+=rng.uniform(-18,18)
   vx=max(-245,min(245,vx));vy=max(-155,min(170,vy))
   if y>high+3:high=y;stall=0
   else:stall+=DT
-  if stall>.75:vx+=rng.choice([-1,1])*55;stall=0
+  if stall>.45:vx+=rng.choice([-1,1])*120;vy-=25;stall=0
   if y<22:y=22;vy=abs(vy)*.5
   pts.append((t,x,min(y,590)))
   if y>=590:return pts
