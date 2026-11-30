@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: evse-yearend-quiz-v2
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: python -m py_compile quiz_v2_server.py
+    startCommand: python quiz_v2_server.py
+    healthCheckPath: /health
+    envVars:
+      - key: QUIZ_ADMIN
+        generateValue: true

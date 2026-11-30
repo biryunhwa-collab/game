@@ -1,0 +1,98 @@
+[
+  {
+    "question": "오늘의 음식점 이름은?",
+    "options": [
+      "전설의 갈비",
+      "정설의 우대갈비",
+      "전설의 좌대갈비",
+      "전설의 우대갈비"
+    ],
+    "answer": 3,
+    "seconds": 10,
+    "multiplier": 1
+  },
+  {
+    "question": "올해 유행한 두쫀쿠의 뜻은?",
+    "options": [
+      "두부 쫀득 쿠키",
+      "두바이 쫀득 쿠키",
+      "두유 초코 쿠키",
+      "두 겹 초콜릿 쿠키"
+    ],
+    "answer": 1,
+    "seconds": 10,
+    "multiplier": 1
+  },
+  {
+    "question": "팀장님이 좋아하는 야구 팀 이름은?",
+    "options": [
+      "삼싱",
+      "심성",
+      "삼성",
+      "삼셩"
+    ],
+    "answer": 2,
+    "seconds": 10,
+    "multiplier": 1
+  },
+  {
+    "question": "LG이노텍 오늘의 주식 종가는? (2026.11.30 정규장)",
+    "options": [
+      "309,500원",
+      "315,000원",
+      "319,500원",
+      "325,000원"
+    ],
+    "answer": 2,
+    "seconds": 10,
+    "multiplier": 1
+  },
+  {
+    "question": "EVSE Task 총원은 몇 명일까요?",
+    "options": [
+      "33명",
+      "34명",
+      "35명",
+      "36명"
+    ],
+    "answer": 2,
+    "seconds": 10,
+    "multiplier": 1
+  },
+  {
+    "question": "박성민 아들의 이름은?",
+    "options": [
+      "박로안",
+      "박수호",
+      "박민수",
+      "박민형"
+    ],
+    "answer": 1,
+    "seconds": 10,
+    "multiplier": 1
+  },
+  {
+    "question": "류책임이 박성민을 뭐라고 호칭할까요?",
+    "options": [
+      "성민아",
+      "박성민책임님",
+      "성민책임",
+      "성민님"
+    ],
+    "answer": 3,
+    "seconds": 10,
+    "multiplier": 1
+  },
+  {
+    "question": "우리의 새로운 사업부장님의 성함은?",
+    "options": [
+      "오세진",
+      "이지명",
+      "고대호",
+      "남형기"
+    ],
+    "answer": 0,
+    "seconds": 10,
+    "multiplier": 1
+  }
+]
